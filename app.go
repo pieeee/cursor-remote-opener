@@ -81,13 +81,21 @@ func (a *App) startup(ctx context.Context) {
 
 // getConfigDir returns the directory for storing app configuration
 func (a *App) getConfigDir() (string, error) {
-	homeDir, err := os.UserHomeDir()
+	// Get the executable path
+	exePath, err := os.Executable()
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("failed to get executable path: %v", err)
 	}
-	configDir := filepath.Join(homeDir, ".cursor-remote-opener")
+	
+	// Use the directory where the executable is located
+	appDir := filepath.Dir(exePath)
+	configDir := filepath.Join(appDir, "config")
+	
 	err = os.MkdirAll(configDir, 0755)
-	return configDir, err
+	if err != nil {
+		return "", fmt.Errorf("failed to create config directory %s: %v", configDir, err)
+	}
+	return configDir, nil
 }
 
 // getConnectionsFile returns the path to the connections file
@@ -123,22 +131,27 @@ func (a *App) GetConnections() ([]Connection, error) {
 func (a *App) SaveConnections(connections []Connection) error {
 	filePath, err := a.getConnectionsFile()
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to get connections file path: %v", err)
 	}
 
 	data, err := json.MarshalIndent(connections, "", "  ")
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to marshal connections: %v", err)
 	}
 
-	return os.WriteFile(filePath, data, 0644)
+	err = os.WriteFile(filePath, data, 0644)
+	if err != nil {
+		return fmt.Errorf("failed to write connections file %s: %v", filePath, err)
+	}
+
+	return nil
 }
 
 // AddConnection adds a new connection
 func (a *App) AddConnection(form ConnectionForm) (Connection, error) {
 	connections, err := a.GetConnections()
 	if err != nil {
-		return Connection{}, err
+		return Connection{}, fmt.Errorf("failed to get existing connections: %v", err)
 	}
 
 	now := time.Now().Format(time.RFC3339)
@@ -154,7 +167,11 @@ func (a *App) AddConnection(form ConnectionForm) (Connection, error) {
 
 	connections = append(connections, newConnection)
 	err = a.SaveConnections(connections)
-	return newConnection, err
+	if err != nil {
+		return Connection{}, fmt.Errorf("failed to save connections: %v", err)
+	}
+	
+	return newConnection, nil
 }
 
 // UpdateConnection updates an existing connection

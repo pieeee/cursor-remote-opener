@@ -92,7 +92,8 @@ export function ConnectionDialog({
       onSuccess();
     } catch (error) {
       console.error('Failed to save connection:', error);
-      setErrors({ submit: 'Failed to save connection. Please try again.' });
+      const errorMessage = error instanceof Error ? error.message : 'Failed to save connection. Please try again.';
+      setErrors({ submit: errorMessage });
     } finally {
       setLoading(false);
     }
